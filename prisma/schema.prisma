@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Customer {
+  id          Int          @id @default(autoincrement())
+  firstName   String       @map("first_name") @db.VarChar(100)
+  lastName    String       @map("last_name") @db.VarChar(100)
+  email       String       @unique @db.VarChar(255)
+  phone       String?      @db.VarChar(30)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  deletedAt   DateTime?    @map("deleted_at")
+  memberships Membership[]
+  enrollments Enrollment[]
+  @@index([lastName, firstName])
+  @@map("customers")
+}
+
+model MembershipType {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique @db.VarChar(100)
+  durationDays Int         @map("duration_days")
+  price       Decimal      @db.Decimal(10, 2)
+  memberships Membership[]
+  @@map("membership_types")
+}
+
+model Membership {
+  id               Int            @id @default(autoincrement())
+  customerId       Int            @map("customer_id")
+  membershipTypeId Int            @map("membership_type_id")
+  startDate        DateTime       @map("start_date") @db.Date
+  endDate          DateTime       @map("end_date") @db.Date
+  status           String         @default("active") @db.VarChar(20)
+  version          Int            @default(1)
+  customer         Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  membershipType   MembershipType @relation(fields: [membershipTypeId], references: [id], onDelete: Restrict)
+  payments         Payment[]
+  @@index([customerId, status])
+  @@map("memberships")
+}
+
+model Instructor {
+  id        Int       @id @default(autoincrement())
+  firstName String    @map("first_name") @db.VarChar(100)
+  lastName  String    @map("last_name") @db.VarChar(100)
+  specialty String    @db.VarChar(120)
+  classes   GymClass[]
+  @@map("instructors")
+}
+
+model GymClass {
+  id            Int          @id @default(autoincrement())
+  instructorId  Int          @map("instructor_id")
+  roomId        Int          @map("room_id")
+  name          String       @db.VarChar(120)
+  capacity      Int
+  startsAt      DateTime     @map("starts_at")
+  durationMins  Int          @map("duration_mins")
+  instructor    Instructor   @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  room          Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  enrollments   Enrollment[]
+  @@index([startsAt])
+  @@index([roomId, startsAt])
+  @@map("classes")
+}
+
+model Enrollment {
+  id          Int      @id @default(autoincrement())
+  customerId  Int      @map("customer_id")
+  classId     Int      @map("class_id")
+  status      String   @default("booked") @db.VarChar(20)
+  bookedAt    DateTime @default(now()) @map("booked_at")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  gymClass    GymClass @relation(fields: [classId], references: [id], onDelete: Restrict)
+  @@unique([customerId, classId])
+  @@index([classId, status])
+  @@map("enrollments")
+}
+
+model Payment {
+  id           Int         @id @default(autoincrement())
+  membershipId Int         @map("membership_id")
+  amount       Decimal     @db.Decimal(10, 2)
+  method       String      @db.VarChar(20)
+  status       String      @default("pending") @db.VarChar(20)
+  paidAt       DateTime?   @map("paid_at")
+  membership   Membership  @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  @@index([paidAt])
+  @@map("payments")
+}
+
+model Room {
+  id       Int         @id @default(autoincrement())
+  name     String      @unique @db.VarChar(100)
+  capacity Int
+  classes  GymClass[]
+  devices  RoomDevice[]
+  @@map("rooms")
+}
+
+model Equipment {
+  id       Int         @id @default(autoincrement())
+  name     String      @unique @db.VarChar(100)
+  devices  RoomDevice[]
+  @@map("equipment")
+}
+
+model RoomDevice {
+  roomId      Int       @map("room_id")
+  equipmentId Int       @map("equipment_id")
+  quantity    Int
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  @@id([roomId, equipmentId])
+  @@map("room_equipment")
+}
