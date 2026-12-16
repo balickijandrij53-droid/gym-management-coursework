@@ -17,7 +17,7 @@ model Customer {
   deletedAt   DateTime?    @map("deleted_at")
   memberships Membership[]
   enrollments Enrollment[]
-  payments    Payment[]
+  @@index([lastName, firstName])
   @@map("customers")
 }
 
@@ -57,13 +57,16 @@ model Instructor {
 model GymClass {
   id            Int          @id @default(autoincrement())
   instructorId  Int          @map("instructor_id")
+  roomId        Int          @map("room_id")
   name          String       @db.VarChar(120)
   capacity      Int
   startsAt      DateTime     @map("starts_at")
   durationMins  Int          @map("duration_mins")
   instructor    Instructor   @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  room          Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
   enrollments   Enrollment[]
   @@index([startsAt])
+  @@index([roomId, startsAt])
   @@map("classes")
 }
 
@@ -82,13 +85,11 @@ model Enrollment {
 
 model Payment {
   id           Int         @id @default(autoincrement())
-  customerId   Int         @map("customer_id")
   membershipId Int         @map("membership_id")
   amount       Decimal     @db.Decimal(10, 2)
   method       String      @db.VarChar(20)
   status       String      @default("pending") @db.VarChar(20)
   paidAt       DateTime?   @map("paid_at")
-  customer     Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
   membership   Membership  @relation(fields: [membershipId], references: [id], onDelete: Restrict)
   @@index([paidAt])
   @@map("payments")
@@ -98,6 +99,7 @@ model Room {
   id       Int         @id @default(autoincrement())
   name     String      @unique @db.VarChar(100)
   capacity Int
+  classes  GymClass[]
   devices  RoomDevice[]
   @@map("rooms")
 }
