@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gym_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gym_password}
+      POSTGRES_DB: ${POSTGRES_DB:-gym_management}
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gym_user} -d ${POSTGRES_DB:-gym_management}"]
+      interval: 5s
+      retries: 10
+  test_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gym_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gym_password}
+      POSTGRES_DB: gym_management_test
+    ports:
+      - '5433:5432'
+    volumes:
+      - test_postgres_data:/var/lib/postgresql/data
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gym_user}:${POSTGRES_PASSWORD:-gym_password}@db:5432/${POSTGRES_DB:-gym_management}?schema=public
+      PORT: 3000
+    ports:
+      - '3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  test_postgres_data:
