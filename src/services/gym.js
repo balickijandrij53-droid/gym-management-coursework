@@ -37,6 +37,10 @@ export async function updateMembership(id,input) {
   const {status,version}=z.object({status:z.enum(['active','frozen','cancelled']),version:positive}).parse(input);
   const transitions={active:['frozen','cancelled'],frozen:['active','cancelled'],cancelled:[],expired:[]};
   return db.$transaction(async tx=>{
+    const initial=await tx.membership.findUnique({where:{id}});
+    if(!initial) throw new AppError(404,'Membership not found');
+    const owners=await tx.$queryRaw`SELECT id FROM customers WHERE id=${initial.customerId} AND deleted_at IS NULL FOR UPDATE`;
+    if(!owners.length) throw new AppError(404,'Customer not found');
     const current=await tx.membership.findUnique({where:{id}});
     if(!current) throw new AppError(404,'Membership not found');
     if(current.version!==version) throw new AppError(409,'Version conflict');
@@ -85,7 +89,7 @@ const pagination=z.object({limit:z.coerce.number().int().min(1).max(100).default
 export function listCustomers(query) {
   const {limit,offset}=pagination.parse(query);
   const type=query.membershipTypeId===undefined?undefined:z.coerce.number().int().positive().parse(query.membershipTypeId);
-  return db.customer.findMany({where:{deletedAt:null,...(type?{memberships:{some:{membershipTypeId:type,status:'active'}}}:{})},include:{memberships:{include:{membershipType:true}}},orderBy:[{lastName:'asc'},{id:'asc'}],take:limit,skip:offset});
+  return db.customer.findMany({where:{deletedAt:null,...(type?{memberships:{some:{membershipTypeId:type,status:'active',startDate:{lte:new Date(new Date().toISOString().slice(0,10))},endDate:{gte:new Date(new Date().toISOString().slice(0,10))}}}}:{})},include:{memberships:{include:{membershipType:true}}},orderBy:[{lastName:'asc'},{firstName:'asc'},{id:'asc'}],take:limit,skip:offset});
 }
 export function listClasses(query) {
   const {limit,offset}=pagination.parse(query);
