@@ -2,6 +2,8 @@ import express from 'express';
 import { ZodError, z } from 'zod';
 import { AppError, registerCustomer, updateMembership, bookClass, deleteCustomer, deleteEnrollment, listCustomers, listClasses } from './services/gym.js';
 
+import { revenue, popularClasses, customerSpending } from './services/analytics.js';
+
 export const app = express();
 app.use(express.json());
 const run = fn => (req,res,next) => Promise.resolve().then(()=>fn(req,res)).catch(next);
@@ -15,6 +17,10 @@ app.delete('/customers/:id',run(async(req,res)=>res.json(await deleteCustomer(id
 app.delete('/enrollments/:id',run(async(req,res)=>res.json(await deleteEnrollment(id(req)))));
 app.get('/customers',run(async(req,res)=>res.json(await listCustomers(req.query))));
 app.get('/classes',run(async(req,res)=>res.json(await listClasses(req.query))));
+
+app.get('/analytics/revenue',run(async(req,res)=>res.json(await revenue(req.query))));
+app.get('/analytics/popular-classes',run(async(req,res)=>res.json(await popularClasses(req.query))));
+app.get('/analytics/customer-spending',run(async(req,res)=>res.json(await customerSpending(req.query))));
 
 app.use((err,_req,res,_next)=>{
   if(err instanceof ZodError) return res.status(400).json({error:'Invalid input',details:err.issues});
