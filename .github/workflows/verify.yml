@@ -1,0 +1,30 @@
+name: Verify coursework
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start
+        run: docker compose up -d --build
+      - name: Wait for API
+        run: curl --retry 30 --retry-delay 3 --retry-all-errors --fail http://localhost:3000/health
+      - name: Seed demo data
+        run: docker compose exec -T app npm run db:seed
+      - name: Prepare test database
+        run: docker compose exec -T app npm run db:test:migrate
+      - name: Run integration tests and coverage
+        run: docker compose exec -T app npm test
+      - name: Check analytics
+        run: |
+          curl --fail http://localhost:3000/analytics/revenue
+          curl --fail http://localhost:3000/analytics/popular-classes
+          curl --fail http://localhost:3000/analytics/customer-spending
+      - name: Logs
+        if: failure()
+        run: docker compose logs
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v
